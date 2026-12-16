@@ -1,0 +1,45 @@
+{
+  "n_clusters": 4,
+  "silhouette_score": 0.3375,
+  "inertia": 3939.05,
+  "cluster_map": {
+    "0": "High-Value",
+    "3": "Regular",
+    "2": "Occasional",
+    "1": "At-Risk"
+  },
+  "cluster_profiles": [
+    {
+      "cluster_id": 0,
+      "segment": "High-Value",
+      "customer_count": 713,
+      "avg_recency_days": 12.17,
+      "avg_frequency": 13.75,
+      "avg_monetary": 8088.02
+    },
+    {
+      "cluster_id": 1,
+      "segment": "At-Risk",
+      "customer_count": 1622,
+      "avg_recency_days": 181.51,
+      "avg_frequency": 1.32,
+      "avg_monetary": 341.0
+    },
+    {
+      "cluster_id": 2,
+      "segment": "Occasional",
+      "customer_count": 837,
+      "avg_recency_days": 17.7,
+      "avg_frequency": 2.19,
+      "avg_monetary": 557.32
+    },
+    {
+      "cluster_id": 3,
+      "segment": "Regular",
+      "customer_count": 1166,
+      "avg_recency_days": 71.64,
+      "avg_frequency": 4.08,
+      "avg_monetary": 1801.78
+    }
+  ]
+}

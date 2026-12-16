@@ -1,0 +1,12 @@
+# --- Frontend & Web Interface ---
+streamlit
+
+# --- Data Science & Machine Learning ---
+pandas
+numpy
+scikit-learn
+joblib
+
+# --- Visualization ---
+matplotlib
+seaborn
