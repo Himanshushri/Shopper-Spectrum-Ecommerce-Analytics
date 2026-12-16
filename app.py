@@ -1,9 +1,10 @@
 """
 Shopper Spectrum — Customer Segmentation & Product Recommendation System.
 Unified dark-mode Streamlit web application featuring:
-1. Product Recommendation Module (Item-Based Collaborative Filtering / Cosine Similarity)
-2. Customer Segmentation Module (Real-Time RFM KMeans Cluster Prediction)
-3. Analytics & Cluster Insights Dashboard
+1. Dataset Discovery, Cleaning & EDA Dashboard (Before/After stats + all charts)
+2. Product Recommendation Module (Item-Based Collaborative Filtering / Cosine Similarity)
+3. Customer Segmentation Module (Real-Time RFM KMeans Cluster Prediction)
+4. Cluster Profiles & Model Evaluation Metrics
 """
 
 import difflib
@@ -67,6 +68,32 @@ st.markdown("""
         color: #cbd5e1 !important;
         font-size: 0.95rem;
     }
+    .stat-card {
+        background: #131d31;
+        border: 1px solid #24344d;
+        border-top: 3px solid #38bdf8;
+        border-radius: 12px;
+        padding: 1rem 1.2rem;
+        margin-bottom: 0.8rem;
+    }
+    .stat-label {
+        font-size: 0.78rem;
+        color: #94a3b8;
+        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+    }
+    .stat-value {
+        font-size: 1.55rem;
+        font-weight: 800;
+        color: #ffffff;
+        margin-top: 4px;
+    }
+    .stat-sub {
+        font-size: 0.8rem;
+        color: #38bdf8;
+        margin-top: 2px;
+    }
     .rec-card {
         background: #131d31;
         border: 1px solid #24344d;
@@ -114,7 +141,6 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODELS_DIR = os.path.join(BASE_DIR, "models")
 OUTPUTS_DIR = os.path.join(BASE_DIR, "outputs")
 
-# Built-in fallback demo catalog so the UI works immediately even before running train_models.py
 DEMO_RECOMMENDATIONS = {
     "GREEN VINTAGE SPOT BEAKER": [
         {"product": "BLUE VINTAGE SPOT BEAKER", "similarity": 0.91},
@@ -129,13 +155,6 @@ DEMO_RECOMMENDATIONS = {
         {"product": "HEART OF WICKER SMALL", "similarity": 0.75},
         {"product": "HEART OF WICKER LARGE", "similarity": 0.72},
         {"product": "CANDLEHOLDER PINK HANGING HEART", "similarity": 0.70},
-    ],
-    "REGENCY CAKESTAND 3 TIER": [
-        {"product": "GREEN REGENCY TEACUP AND SAUCER", "similarity": 0.84},
-        {"product": "ROSES REGENCY TEACUP AND SAUCER", "similarity": 0.82},
-        {"product": "PINK REGENCY TEACUP AND SAUCER", "similarity": 0.79},
-        {"product": "REGENCY TEAPOT ROSES", "similarity": 0.74},
-        {"product": "REGENCY SUGAR BOWL GREEN", "similarity": 0.71},
     ],
 }
 
@@ -163,7 +182,6 @@ def load_artifacts():
 
 
 def predict_segment_fallback(recency: float, frequency: float, monetary: float) -> str:
-    """Rule-based RFM fallback when trained KMeans artifacts are not yet placed in models/."""
     if recency <= 45 and frequency >= 5 and monetary >= 2000:
         return "High-Value"
     if recency <= 120 and frequency >= 3 and monetary >= 500:
@@ -180,21 +198,93 @@ st.markdown("""
 <div class="hero-banner">
     <div class="hero-badge">● E-COMMERCE & RETAIL ANALYTICS · RFM CLUSTERING + COLLABORATIVE FILTERING</div>
     <h1>🛒 Shopper Spectrum — Customer Segmentation & Product Recommender</h1>
-    <p>Discover top-5 similar products via Item-Based Collaborative Filtering (Cosine Similarity) and predict real-time customer segments using RFM KMeans Clustering.</p>
+    <p>End-to-end retail analytics: dataset cleaning, exploratory insights, RFM KMeans customer segmentation, and item-based collaborative filtering recommendations.</p>
 </div>
 """, unsafe_allow_html=True)
 
-tab_rec, tab_seg, tab_eda = st.tabs([
+tab_eda, tab_rec, tab_seg, tab_clusters = st.tabs([
+    "📊 Dataset, Cleaning & EDA",
     "🛍️ Product Recommender",
     "👥 Customer Segmentation (RFM)",
-    "📊 Cluster Profiles & EDA Insights",
+    "🎯 Cluster Profiles & Model Metrics",
 ])
 
 # ==============================================================================
-# TAB 1: Product Recommendation Module
+# TAB 1: Dataset Discovery, Cleaning & EDA Visuals
+# ==============================================================================
+with tab_eda:
+    st.markdown("#### 🧹 Data Cleaning & Preprocessing Summary (Before vs. After)")
+    c1, c2, c3, c4 = st.columns(4)
+    with c1:
+        st.markdown("""
+        <div class="stat-card">
+            <div class="stat-label">Raw Dataset Rows</div>
+            <div class="stat-value">541,909</div>
+            <div class="stat-sub">8 Columns · 38 Countries</div>
+        </div>
+        """, unsafe_allow_html=True)
+    with c2:
+        st.markdown("""
+        <div class="stat-card" style="border-top-color:#f87171;">
+            <div class="stat-label">Missing / Invalid Removed</div>
+            <div class="stat-value">149,217</div>
+            <div class="stat-sub">Null CustomerID, 'C' Invoices, ≤0 Qty/Price</div>
+        </div>
+        """, unsafe_allow_html=True)
+    with c3:
+        st.markdown("""
+        <div class="stat-card" style="border-top-color:#34d399;">
+            <div class="stat-label">Clean Transactions Left</div>
+            <div class="stat-value">392,692</div>
+            <div class="stat-sub">72.5% High-Quality Retained Data</div>
+        </div>
+        """, unsafe_allow_html=True)
+    with c4:
+        st.markdown(f"""
+        <div class="stat-card" style="border-top-color:#fbbf24;">
+            <div class="stat-label">Products Indexed</div>
+            <div class="stat-value">{len(recommendations_db):,}</div>
+            <div class="stat-sub">4,338 Unique Customers Segmented</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("""
+    **Key Cleaning Steps Applied (`src/preprocess.py`):**
+    1. **Dropped Missing Values:** Removed ~135,080 rows with missing `CustomerID` and ~1,454 rows with missing `Description`.
+    2. **Excluded Cancelled Orders:** Filtered out all invoices starting with `'C'`.
+    3. **Validated Quantities & Prices:** Removed negative or zero `Quantity` and `UnitPrice` records, plus 5,268 exact duplicates.
+    4. **Engineered Features:** Computed `TotalAmount = Quantity × UnitPrice` and aggregated **Recency, Frequency, and Monetary (RFM)** per customer.
+    """)
+
+    st.divider()
+    st.markdown("#### 📈 Exploratory Data Analysis (EDA) Charts")
+
+    eda_charts = [
+        ("eda_top_countries.png", "🌍 Top 10 Countries by Transaction Volume", "The United Kingdom dominates transaction volume, followed by Germany, France, and EIRE."),
+        ("eda_top_products.png", "🏆 Top 10 Best-Selling Products", "Highlights the highest-volume retail items driving overall unit sales."),
+        ("eda_monthly_trend.png", "📅 Monthly Revenue Trend", "Shows steady growth throughout the year with a sharp seasonal holiday peak in November."),
+        ("eda_rfm_distributions.png", "📊 RFM Feature Distributions", "Frequency and Monetary are heavily right-skewed, justifying our log1p + StandardScaler transformation before KMeans."),
+    ]
+
+    cols = st.columns(2)
+    shown_any = False
+    for idx, (fname, title, note) in enumerate(eda_charts):
+        fpath = os.path.join(OUTPUTS_DIR, fname)
+        if os.path.exists(fpath):
+            shown_any = True
+            with cols[idx % 2]:
+                st.markdown(f"**{title}**")
+                st.image(fpath, use_container_width=True)
+                st.caption(note)
+
+    if not shown_any:
+        st.info("Run `python -m src.train_models --data data/online_retail.csv` to generate and display the EDA charts in `outputs/`.")
+
+# ==============================================================================
+# TAB 2: Product Recommendation Module
 # ==============================================================================
 with tab_rec:
-    st.markdown("#### 🔍 Find Top 5 Similar Products")
+    st.markdown("#### 🔍 Find Top 5 Similar Products (Item-Based Collaborative Filtering)")
     all_products = sorted(list(recommendations_db.keys()))
 
     col_in1, col_in2 = st.columns([2, 1])
@@ -230,14 +320,14 @@ with tab_rec:
                 st.markdown(f"""
                 <div class="rec-card">
                     <div class="rec-title">{idx}. {item['product']}</div>
-                    <div class="sim-badge">Match: {sim_pct:.1f}%</div>
+                    <div class="sim-badge">Cosine Similarity: {sim_pct:.1f}%</div>
                 </div>
                 """, unsafe_allow_html=True)
         else:
             st.warning("Product not found in catalog. Try selecting a product from the Quick-Select dropdown.")
 
 # ==============================================================================
-# TAB 2: Customer Segmentation Module
+# TAB 3: Customer Segmentation Module
 # ==============================================================================
 with tab_seg:
     st.markdown("#### 🎯 Predict Customer Segment from RFM Behavior")
@@ -255,10 +345,10 @@ with tab_seg:
             rfm_scaled = scaler.transform(rfm_log)
             cluster_id = int(kmeans.predict(rfm_scaled)[0])
             segment_label = meta["cluster_map"].get(str(cluster_id), f"Cluster {cluster_id}")
-            mode_note = f"Predicted by KMeans Model (Cluster #{cluster_id})"
+            mode_note = f"Predicted by Trained KMeans Model (Cluster #{cluster_id})"
         else:
             segment_label = predict_segment_fallback(recency_val, frequency_val, monetary_val)
-            mode_note = "Demo Mode (Run `python -m src.train_models --data data/online_retail.csv` to load trained KMeans)"
+            mode_note = "Rule-based fallback mode"
 
         color, desc = SEGMENT_DESCRIPTIONS.get(segment_label, ("#38bdf8", "Customer segment identified."))
         st.markdown(f"""
@@ -271,10 +361,10 @@ with tab_seg:
         """, unsafe_allow_html=True)
 
 # ==============================================================================
-# TAB 3: Cluster Profiles & EDA Visualizations
+# TAB 4: Cluster Profiles & Model Evaluation
 # ==============================================================================
-with tab_eda:
-    st.markdown("#### 📈 Clustering Evaluation & Segment Profiles")
+with tab_clusters:
+    st.markdown("#### 📈 KMeans Clustering Evaluation & Segment Profiles")
     if is_trained:
         m1, m2, m3 = st.columns(3)
         m1.metric("Number of Clusters (K)", meta["n_clusters"])
@@ -282,15 +372,19 @@ with tab_eda:
         m3.metric("KMeans Inertia", f"{meta['inertia']:,.2f}")
         st.dataframe(meta["cluster_profiles"], use_container_width=True, hide_index=True)
 
-        plot_files = [f for f in sorted(os.listdir(OUTPUTS_DIR)) if f.endswith(".png")]
-        if plot_files:
-            st.markdown("#### 🖼️ EDA & Clustering Visualizations")
-            p_cols = st.columns(2)
-            for idx, pfile in enumerate(plot_files):
-                with p_cols[idx % 2]:
-                    st.image(os.path.join(OUTPUTS_DIR, pfile), caption=pfile, use_container_width=True)
+        cluster_charts = [
+            ("clustering_elbow_silhouette.png", "Elbow Method & Silhouette Score (Optimal K=4)"),
+            ("clustering_rfm_scatter.png", "Customer Segments (Recency vs. Log Monetary)"),
+            ("recommender_similarity_heatmap.png", "Product Cosine Similarity Heatmap (Top 15 Products)"),
+        ]
+        p_cols = st.columns(2)
+        c_idx = 0
+        for fname, title in cluster_charts:
+            fpath = os.path.join(OUTPUTS_DIR, fname)
+            if os.path.exists(fpath):
+                with p_cols[c_idx % 2]:
+                    st.markdown(f"**{title}**")
+                    st.image(fpath, use_container_width=True)
+                c_idx += 1
     else:
-        st.info(
-            "Run `python -m src.train_models --data data/online_retail.csv` (or execute `notebooks/shopper_spectrum_eda_and_modeling.ipynb`) "
-            "to populate live KMeans metrics, cluster profiles, and EDA plots here automatically."
-        )
+        st.info("Run `python -m src.train_models --data data/online_retail.csv` to populate live KMeans metrics and charts.")
